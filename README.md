@@ -1,4 +1,4 @@
-# AegisCode Lab v0.6.0
+# AegisCode Lab v0.7.0
 Laboratório independente para aprender programação orientada a agentes, Blood, QA e governança de código. Idealizado para portfólio de Jucelio Coelho.
 
 ## Requisitos e início (Windows)
@@ -163,3 +163,27 @@ O navegador usa um Worker e não envia o arquivo. A comparação nativa é opcio
 uma biblioteca local confiável em subprocesso Python: não é a sandbox Docker.
 A sandbox Docker mantém todos os controles anteriores com o cache corrigido em /tmp/blood-cache.
 Veja docs/WASM.md para detalhes, requisitos e limitações.
+
+## v0.7.0 — Multi-Agent Orchestration
+
+Seis papéis sequenciais no mesmo modelo Ollama local: planner, blood_dev, qa,
+security, reviewer e supervisor. Cada etapa recebe contexto e trechos das propostas anteriores.
+Não há ferramentas, execução de código, edição automática ou aprovação autônoma.
+
+```powershell
+py -3 -m aegiscode orchestrate roles
+py -3 -m aegiscode orchestrate start --model qwen2.5:3b --task "Revise a funcao somar" --project aegis_math --source main.blood
+py -3 -m aegiscode orchestrate history
+py -3 -m aegiscode orchestrate show 1
+py -3 -m aegiscode orchestrate audit 1
+```
+
+Substitua 1 pelo ID retornado. O resultado esperado ao terminar é PENDING_REVIEW,
+não aprovação técnica. Continue um checkpoint pausado com `orchestrate resume ID`,
+opcionalmente --one-step; recupere RUNNING abandonado somente após verificar que
+o processo anterior parou, com `orchestrate recover ID --confirm-stopped`.
+A revisão humana é registrada com `orchestrate approve ID` ou `orchestrate reject ID`.
+Se respostas forem truncadas, a aprovação exige --acknowledge-partial.
+A reserva de tokens limita a soma de quotas de saída solicitadas, não o total
+de tokens de entrada/saída nem recursos efetivamente utilizados pelo runtime.
+Veja docs/MULTI_AGENT.md.

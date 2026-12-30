@@ -8,6 +8,7 @@ from .agents import AgentStore
 from .workflows import WorkflowStore
 from .sandbox import SandboxStore
 from .wasm import WasmStore
+from .orchestration import OrchestrationStore
 
 def make_server(store, port, workspace):
     root = workspace_root(workspace)
@@ -15,6 +16,7 @@ def make_server(store, port, workspace):
     workflows = WorkflowStore(store.path)
     sandboxes = SandboxStore(store.path)
     wasms = WasmStore(store.path)
+    orchestrations = OrchestrationStore(store.path)
     html = Path(__file__).with_name("dashboard.html").read_bytes()
     class Handler(BaseHTTPRequestHandler):
         def send_content(self, code, content, mime):
@@ -60,6 +62,11 @@ def make_server(store, port, workspace):
                     self.send_content(200,Path(__file__).with_name("wasm_browser.html").read_bytes(),"text/html; charset=utf-8")
                 elif url.path in ("/wasm_worker.mjs","/wasm_runtime.mjs"):
                     self.send_content(200,Path(__file__).with_name(url.path[1:]).read_bytes(),"text/javascript; charset=utf-8")
+                elif url.path == "/api/orchestrations":
+                    self.send_json(200,{"orchestrations":orchestrations.history()})
+                elif url.path == "/api/orchestration":
+                    ident=int(parse_qs(url.query).get("id",["0"])[0])
+                    self.send_json(200,orchestrations.public(orchestrations.get(ident)))
                 elif url.path == "/api/projects":
                     self.send_json(200, {"projects": list_projects(root)})
                 elif url.path == "/api/source":

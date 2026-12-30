@@ -8,7 +8,7 @@ from .web import serve
 from .agents import AgentStore, models, propose, MODES
 from .studio import read_source
 from .workflows import WorkflowStore, validate
-from . import sandbox, wasm
+from . import sandbox, wasm, orchestration
 
 def main():
     parser = argparse.ArgumentParser(prog="aegiscode", description="AegisCode Lab")
@@ -84,6 +84,34 @@ def main():
     w.add_argument("--trusted",action="store_true",required=True)
     w.add_argument("--compare",action="store_true",help="Compara ABI com cdylib nativa confiável")
     w.add_argument("--timeout",type=int,default=180)
+    p=sub.add_parser("orchestrate",help="Especialistas Ollama com checkpoints e revisão humana")
+    orch=p.add_subparsers(dest="orch_action",required=True)
+    orch.add_parser("roles")
+    orch.add_parser("history")
+    for action in ("create","start"):
+        a=orch.add_parser(action)
+        a.add_argument("--model",default="qwen2.5:3b")
+        a.add_argument("--task",required=True)
+        a.add_argument("--workspace",type=Path,default=Path.cwd())
+        a.add_argument("--project")
+        a.add_argument("--source")
+        a.add_argument("--budget",type=int,default=4096)
+        a.add_argument("--quota",type=int,choices=(256,512,768,1024),default=512)
+        if action=="start":
+            a.add_argument("--timeout",type=int,default=180)
+            a.add_argument("--one-step",action="store_true")
+    for action in ("show","audit","resume","recover","approve","reject"):
+        a=orch.add_parser(action)
+        a.add_argument("id",type=int)
+        if action=="resume":
+            a.add_argument("--timeout",type=int,default=180)
+            a.add_argument("--one-step",action="store_true")
+        if action=="recover":
+            a.add_argument("--confirm-stopped",action="store_true",required=True)
+        if action in ("approve","reject"):
+            a.add_argument("--note",default="")
+        if action=="approve":
+            a.add_argument("--acknowledge-partial",action="store_true")
     args = parser.parse_args()
     try:
         if args.action == "policy":
@@ -159,6 +187,41 @@ def main():
             result=wasm.validate(storage,args.workspace,trusted=args.trusted,compare=args.compare,timeout=args.timeout)
             print(json.dumps(result,ensure_ascii=False,indent=2))
             return 0 if result["status"]=="PASS" else 1
+        if args.action=="orchestrate":
+            action=args.orch_action
+            if action=="roles":
+                print(json.dumps([{"role":role,"instruction":instruction} for role,instruction in orchestration.ROLES],ensure_ascii=False,indent=2))
+                return 0
+            o=orchestration.OrchestrationStore(args.db)
+            if action=="history":
+                result=o.history()
+            elif action in ("create","start"):
+                if bool(args.project)!=bool(args.source):
+                    raise ValueError("Informe --project e --source juntos")
+                context=""
+                source=None
+                if args.project:
+                    original=read_source(args.workspace,args.project,args.source)
+                    context=original[:3000]
+                    source={"project":args.project,"file":args.source,"truncated":len(original)>3000}
+                ident=o.create(args.model,args.task,context,source,args.budget,args.quota)
+                result=orchestration.resume(o,ident,args.timeout,args.one_step) if action=="start" else o.public(o.get(ident))
+            elif action=="resume":
+                result=orchestration.resume(o,args.id,args.timeout,args.one_step)
+            elif action=="audit":
+                result=o.events(args.id)
+            elif action=="show":
+                result=o.public(o.get(args.id))
+            elif action=="recover":
+                o.recover(args.id,args.confirm_stopped)
+                result=o.public(o.get(args.id))
+            else:
+                o.decide(args.id,"APPROVED" if action=="approve" else "REJECTED",args.note,getattr(args,"acknowledge_partial",False))
+                result=o.public(o.get(args.id))
+            print(json.dumps(result,ensure_ascii=False,indent=2))
+            if action in ("start","resume") and result["status"] not in ("READY","PENDING_REVIEW","APPROVED"):
+                return 1
+            return 0
         store = Store(args.db)
         if args.action == "serve":
             serve(store, args.port, args.workspace)

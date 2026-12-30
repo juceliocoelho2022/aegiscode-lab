@@ -1,0 +1,34 @@
+namespace aegis_agents
+
+// Exercicio conceitual: aceita a reserva somente se houver saldo.
+pub fn reservar(limite: i64, usado: i64, pedido: i64) -> i64 {
+    if limite < 0 { 0 } else {
+        if usado < 0 { 0 } else {
+            if usado > limite { 0 } else {
+                if pedido < 1 { 0 } else {
+                    if pedido > limite - usado { 0 } else { 1 }
+                }
+            }
+        }
+    }
+}
+pub fn liberar(etapas: i64, aprovacao: i64) -> i64 {
+    if etapas == 6 {
+        if aprovacao == 1 { 1 } else { 0 }
+    } else { 0 }
+}
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let saldo = reservar(4096, 1024, 512)
+    let revisado = liberar(6, 1)
+    std.sys.Stdio.write_out("AegisCode Multi-Agent Lab\n")?
+    std.sys.Stdio.write_out("Reserva permitida: $saldo\n")?
+    std.sys.Stdio.write_out("Revisao aprovada: $revisado\n")?
+}
+test "saldo suficiente" { assert reservar(4096, 1024, 512) == 1 }
+test "limite exato" { assert reservar(512, 256, 256) == 1 }
+test "saldo insuficiente" { assert reservar(512, 256, 257) == 0 }
+test "reserva zero" { assert reservar(512, 0, 0) == 0 }
+test "saldo invalido" { assert reservar(512, -1, 256) == 0 }
+test "revisao completa" { assert liberar(6, 1) == 1 }
+test "revisao parcial" { assert liberar(5, 1) == 0 }
+test "sem aprovacao" { assert liberar(6, 0) == 0 }

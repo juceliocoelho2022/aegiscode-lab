@@ -10,6 +10,7 @@ from unittest.mock import patch
 from aegiscode.core import Store, invoke
 from aegiscode.agents import AgentStore
 from aegiscode.workflows import WorkflowStore
+from aegiscode.orchestration import OrchestrationStore
 from aegiscode.studio import create_project, list_projects, read_source, toolchain, valid_name, MAX_SOURCE
 from aegiscode.web import make_server
 
@@ -82,6 +83,7 @@ class StudioTests(unittest.TestCase):
         store=Store(self.root/"db.sqlite3")
         AgentStore(store.path).add("qwen","review","task","","proposal")
         WorkflowStore(store.path).start(self.project,"example",False)
+        ident=OrchestrationStore(store.path).create("qwen","task","secret-source")
         server=make_server(store,0,self.root)
         thread=threading.Thread(target=server.serve_forever,daemon=True)
         thread.start()
@@ -105,6 +107,12 @@ class StudioTests(unittest.TestCase):
                 self.assertIn("'wasm-unsafe-eval'",response.headers["Content-Security-Policy"])
             with urlopen(url+"/wasm_worker.mjs",timeout=3) as response:
                 self.assertIn(b"evaluateWasm",response.read())
+            with urlopen(url+"/api/orchestrations",timeout=3) as response:
+                self.assertEqual(json.load(response)["orchestrations"][0]["status"],"READY")
+            with urlopen(url+f"/api/orchestration?id={ident}",timeout=3) as response:
+                record=json.load(response)
+                self.assertEqual(record["completed"],0)
+                self.assertNotIn("context",record)
             with urlopen(url+"/api/projects",timeout=3) as response:
                 self.assertEqual(json.load(response)["projects"][0]["name"],"demo")
             with urlopen(url+"/api/source?project=demo&file=main.blood",timeout=3) as response:
