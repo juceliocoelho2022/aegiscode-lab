@@ -1,0 +1,34 @@
+namespace aegis_math
+
+pub fn somar(a: i64, b: i64) -> i64 {
+    a + b
+}
+
+pub fn multiplicar(a: i64, b: i64) -> i64 {
+    a * b
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let soma = somar(20, 22)
+    let produto = multiplicar(5, 8)
+
+    std.sys.Stdio.write_out("AegisCode Lab\n")?
+    std.sys.Stdio.write_out("Soma: $soma\n")?
+    std.sys.Stdio.write_out("Multiplicacao: $produto\n")?
+}
+
+test "soma de numeros positivos" {
+    assert somar(10, 20) == 30
+}
+
+test "soma de numeros negativos" {
+    assert somar(-5, -3) == -8
+}
+
+test "multiplicacao de numeros positivos" {
+    assert multiplicar(5, 8) == 40
+}
+
+test "multiplicacao por zero" {
+    assert multiplicar(10, 0) == 0
+}
