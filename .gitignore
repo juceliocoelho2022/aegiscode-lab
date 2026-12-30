@@ -3,3 +3,9 @@ __pycache__/
 *.sqlite3
 .venv/
 blood_demo/
+
+.idea/
+.env
+*.db
+.pytest_cache/
+.coverage
