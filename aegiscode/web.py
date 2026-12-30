@@ -5,10 +5,12 @@ import json
 from .core import CAPABILITIES, PROFILES, compiler_available
 from .studio import list_projects, read_source, toolchain, workspace_root
 from .agents import AgentStore
+from .workflows import WorkflowStore
 
 def make_server(store, port, workspace):
     root = workspace_root(workspace)
     agents = AgentStore(store.path)
+    workflows = WorkflowStore(store.path)
     html = Path(__file__).with_name("dashboard.html").read_bytes()
     class Handler(BaseHTTPRequestHandler):
         def send_content(self, code, content, mime):
@@ -41,6 +43,8 @@ def make_server(store, port, workspace):
                          "capabilities": CAPABILITIES, "toolchain": toolchain()})
                 elif url.path == "/api/agents":
                     self.send_json(200, {"proposals": agents.history()})
+                elif url.path == "/api/workflows":
+                    self.send_json(200, {"workflows": workflows.history()})
                 elif url.path == "/api/projects":
                     self.send_json(200, {"projects": list_projects(root)})
                 elif url.path == "/api/source":

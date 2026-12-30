@@ -1,4 +1,4 @@
-# AegisCode Lab v0.3.0
+# AegisCode Lab v0.4.0
 Laboratório independente para aprender programação orientada a agentes, Blood, QA e governança de código. Idealizado para portfólio de Jucelio Coelho.
 
 ## Requisitos e início (Windows)
@@ -44,7 +44,8 @@ Os testes do adaptador usam mocks; não substituem teste com o compilador real.
 ## Roadmap
 - 0.2: biblioteca de exemplos compilados, matrizes de compatibilidade, documentação de effects.
 - 0.3: integração opcional com modelos locais, aprovação humana e registro de propostas.
-- 0.4: isolamento de processos com mecanismo real de sandbox e limites de recursos.
+- 0.4: workflows de validação local, interrupção na primeira falha e auditoria de etapas.
+- Futuro: isolamento real de processos e limites de recursos (ainda não implementados).
 - 0.5: integração CI, comparação de linguagens e relatórios de benchmarks reproduzíveis.
 
 ## Correções da versão 0.1.1
@@ -68,7 +69,7 @@ Para executar código local confiável: `py -3 -m aegiscode run --project aegis_
 pwsh -File .\Test-AegisCode.ps1 -Blood
 ```
 
-Executa Python e `blood check`, `blood test` e `blood run` para os dois módulos. Sem `-Blood`, executa apenas Python. O CI existente continua testando Python em Linux/Windows. Não instala ferramentas automaticamente. O novo módulo Blood não foi compilado no ambiente de empacotamento; requer a validação local com Blood 0.0.26.
+Executa Python e `blood check`, `blood test` e `blood run` para os módulos incluídos. Sem `-Blood`, executa apenas Python. O CI existente continua testando Python em Linux/Windows. Não instala ferramentas automaticamente. O novo módulo Blood não foi compilado no ambiente de empacotamento; requer a validação local com Blood 0.0.26.
 
 ### Segurança
 O servidor continua limitado a localhost. A API é somente leitura; o workspace selecionado é considerado confiável e não deve conter segredos em fontes Blood. Rejeita caminhos fora do projeto, links e arquivos acima de 256 KiB; não é sandbox nem proteção contra corridas de filesystem provocadas por outros processos locais. O editor não altera arquivos no disco nem executa código pela web. Consulte docs/STUDIO.md.
@@ -103,3 +104,21 @@ pwsh -File .\Test-AegisCode.ps1 -AI -Model qwen2.5:3b
 
 O gate AI é opcional e gera apenas uma proposta pendente. Não baixa modelos. Os testes Python usam doubles do Ollama;
 compilação Blood e a conexão real Ollama requerem verificação no ambiente do usuário.
+
+
+## Workflow Quality Gate v0.4.0
+
+```powershell
+py -3 -m aegiscode workflow validate --project aegis_math --trusted
+py -3 -m aegiscode workflow validate --project aegis_workflow --trusted --run
+py -3 -m aegiscode workflow history
+py -3 -m aegiscode workflow show 1
+```
+
+O fluxo executa check e test, e somente executa run se solicitado explicitamente e as etapas anteriores passarem.
+Use o ID retornado pelo comando validate ao consultar show. Cada etapa tem ID do histórico de comandos, resultado e estado; uma falha impede as demais.
+O SHA-256 das fontes Blood de primeiro nível (inclusive manifesto) é comparado antes e depois de cada etapa. Alterações detectadas bloqueiam o fluxo.
+Não é atestado de integridade de dependências, sandbox, nem controle contra ataques simultâneos de filesystem.
+A validação usa o mesmo banco SQLite existente. O painel é somente leitura.
+O exemplo aegis_workflow possui seis testes de regras conceituais, a validar com Blood real.
+Consulte docs/WORKFLOWS.md.

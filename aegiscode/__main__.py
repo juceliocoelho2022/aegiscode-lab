@@ -7,6 +7,7 @@ from .core import Store, invoke, policy, export_report
 from .web import serve
 from .agents import AgentStore, models, propose, MODES
 from .studio import read_source
+from .workflows import WorkflowStore, validate
 
 def main():
     parser = argparse.ArgumentParser(prog="aegiscode", description="AegisCode Lab")
@@ -48,6 +49,17 @@ def main():
     for action in ("approve","reject"):
         a = ai.add_parser(action)
         a.add_argument("id", type=int)
+    p = sub.add_parser("workflow", help="Quality gate auditável para projetos confiáveis")
+    wf = p.add_subparsers(dest="workflow_action", required=True)
+    w = wf.add_parser("validate")
+    w.add_argument("--workspace", type=Path, default=Path.cwd())
+    w.add_argument("--project", required=True)
+    w.add_argument("--trusted", action="store_true", required=True)
+    w.add_argument("--run", action="store_true", help="Executa programa após check e test")
+    w.add_argument("--timeout", type=int, default=90, help="Timeout por etapa")
+    wf.add_parser("history")
+    w = wf.add_parser("show")
+    w.add_argument("id", type=int)
     args = parser.parse_args()
     try:
         if args.action == "policy":
@@ -88,6 +100,16 @@ def main():
             response = propose(args.model,args.mode,args.task,context,args.timeout)
             ident = agents.add(args.model,args.mode,args.task,context,response)
             print(json.dumps({"id":ident,"status":"PENDING","response":response,"review":"Nenhuma execução automática."},ensure_ascii=False,indent=2))
+            return 0
+        if args.action == "workflow":
+            workflows = WorkflowStore(args.db)
+            if args.workflow_action == "validate":
+                result = validate(workflows, args.workspace, args.project,
+                                  trusted=args.trusted, run=args.run, timeout=args.timeout)
+                print(json.dumps(result, ensure_ascii=False, indent=2))
+                return 0 if result["status"] == "PASS" else 1
+            result = workflows.history() if args.workflow_action == "history" else workflows.get(args.id)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0
         store = Store(args.db)
         if args.action == "serve":

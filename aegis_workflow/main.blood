@@ -1,0 +1,38 @@
+namespace aegis_workflow
+
+// Exercicio puro: 1 = liberado; 0 = bloqueado.
+// Nao executa comandos nem aplica permissoes ao sistema.
+pub fn liberar(checagem: i64, testes: i64, aprovacao: i64) -> i64 {
+    if checagem == 1 {
+        if testes == 1 {
+            if aprovacao == 1 { 1 } else { 0 }
+        } else { 0 }
+    } else { 0 }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let aprovado = liberar(1, 1, 1)
+    let bloqueado = liberar(1, 0, 1)
+    std.sys.Stdio.write_out("AegisCode Workflow Lab\n")?
+    std.sys.Stdio.write_out("Aprovado: $aprovado\n")?
+    std.sys.Stdio.write_out("Bloqueado: $bloqueado\n")?
+}
+
+test "todas as etapas aprovadas" {
+    assert liberar(1, 1, 1) == 1
+}
+test "check falhou" {
+    assert liberar(0, 1, 1) == 0
+}
+test "test falhou" {
+    assert liberar(1, 0, 1) == 0
+}
+test "sem autorizacao" {
+    assert liberar(1, 1, 0) == 0
+}
+test "estado invalido" {
+    assert liberar(2, 1, 1) == 0
+}
+test "autorizacao invalida" {
+    assert liberar(1, 1, -1) == 0
+}

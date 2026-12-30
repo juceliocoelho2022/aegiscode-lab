@@ -9,6 +9,7 @@ from urllib.error import HTTPError
 from unittest.mock import patch
 from aegiscode.core import Store, invoke
 from aegiscode.agents import AgentStore
+from aegiscode.workflows import WorkflowStore
 from aegiscode.studio import create_project, list_projects, read_source, toolchain, valid_name, MAX_SOURCE
 from aegiscode.web import make_server
 
@@ -80,6 +81,7 @@ class StudioTests(unittest.TestCase):
     def test_http_endpoints(self):
         store=Store(self.root/"db.sqlite3")
         AgentStore(store.path).add("qwen","review","task","","proposal")
+        WorkflowStore(store.path).start(self.project,"example",False)
         server=make_server(store,0,self.root)
         thread=threading.Thread(target=server.serve_forever,daemon=True)
         thread.start()
@@ -92,6 +94,8 @@ class StudioTests(unittest.TestCase):
                 self.assertIn("frame-ancestors",response.headers["Content-Security-Policy"])
             with urlopen(url+"/api/agents",timeout=3) as response:
                 self.assertEqual(json.load(response)["proposals"][0]["status"],"PENDING")
+            with urlopen(url+"/api/workflows",timeout=3) as response:
+                self.assertEqual(json.load(response)["workflows"][0]["status"],"RUNNING")
             with urlopen(url+"/api/projects",timeout=3) as response:
                 self.assertEqual(json.load(response)["projects"][0]["name"],"demo")
             with urlopen(url+"/api/source?project=demo&file=main.blood",timeout=3) as response:
