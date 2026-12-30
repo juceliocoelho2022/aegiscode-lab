@@ -1,0 +1,33 @@
+name: Blood WASM integration (manual)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install LLVM toolchain
+        run: sudo apt-get update && sudo apt-get install -y clang lld
+      - name: Install pinned Blood distribution
+        run: |
+          curl -fsSL --retry 2 https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-linux-x86_64.tar.gz -o /tmp/blood.tar.gz
+          echo '48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6  /tmp/blood.tar.gz' | sha256sum -c -
+          mkdir -p /tmp/aegis-blood
+          tar -xzf /tmp/blood.tar.gz -C /tmp/aegis-blood
+          binary="$(find /tmp/aegis-blood -name blood -type f -print -quit)"
+          store="$(find /tmp/aegis-blood -name std-store -print -quit)"
+          test -n "$binary" && test -n "$store"
+          chmod +x "$binary"
+          echo "$(dirname "$binary")" >> "$GITHUB_PATH"
+          echo "BLOOD_STD_STORE=$store" >> "$GITHUB_ENV"
+      - name: Real Blood WASM and native ABI
+        run: python -m aegiscode wasm validate --trusted --compare --timeout 180

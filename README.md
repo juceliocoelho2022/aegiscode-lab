@@ -1,4 +1,4 @@
-# AegisCode Lab v0.5.0
+# AegisCode Lab v0.6.0
 Laboratório independente para aprender programação orientada a agentes, Blood, QA e governança de código. Idealizado para portfólio de Jucelio Coelho.
 
 ## Requisitos e início (Windows)
@@ -144,3 +144,22 @@ O Docker aplica limites reais configurados, mas não constitui proteção absolu
 código hostil ou falhas do daemon/kernel. Use somente projetos e imagens confiáveis.
 O dashboard mantém acesso somente leitura ao histórico.
 Veja docs/SANDBOX.md.
+
+## v0.6.0 — WebAssembly Engineering
+
+Laboratório de ABI i32, compilação Blood freestanding e execução Node.js / navegador.
+O compilador Blood 0.0.26 e LLVM (clang e wasm-ld) devem estar disponíveis no PATH, além de Node.js.
+
+```powershell
+py -3 -m aegiscode wasm doctor
+py -3 -m aegiscode wasm validate --trusted --timeout 180
+py -3 -m aegiscode wasm validate --trusted --compare --timeout 180
+py -3 -m aegiscode wasm history
+py -3 -m aegiscode serve
+```
+
+Abra http://127.0.0.1:8765/wasm-lab e selecione o artefato WASM gerado pelo CLI.
+O navegador usa um Worker e não envia o arquivo. A comparação nativa é opcional e executa
+uma biblioteca local confiável em subprocesso Python: não é a sandbox Docker.
+A sandbox Docker mantém todos os controles anteriores com o cache corrigido em /tmp/blood-cache.
+Veja docs/WASM.md para detalhes, requisitos e limitações.

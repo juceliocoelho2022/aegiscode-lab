@@ -3,6 +3,8 @@ param(
     [switch]$Blood,
     [switch]$AI,
     [switch]$Sandbox,
+    [switch]$Wasm,
+    [switch]$CompareNative,
     [string]$Model = 'qwen2.5:3b',
     [string]$Image = 'aegiscode-blood:0.0.26'
 )
@@ -15,7 +17,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Python quality gate failed' }
     if ($Blood) {
         foreach ($project in @('aegis_math','aegis_algorithms','aegis_policy','aegis_workflow','aegis_security')) {
-            py -3 -m aegiscode workflow validate --project $project --trusted --run
+            py -3 -m aegiscode workflow validate --project $project --trusted --run --timeout 180
             if ($LASTEXITCODE -ne 0) { throw "Blood workflow gate failed: $project" }
         }
     } else { Write-Host 'Blood gate NOT RUN.' -ForegroundColor Yellow }
@@ -27,6 +29,15 @@ try {
         py -3 -m aegiscode sandbox validate --project aegis_security --image $Image --approved --run --timeout 180
         if ($LASTEXITCODE -ne 0) { throw 'Docker sandbox gate failed' }
     } else { Write-Host 'Docker gate NOT RUN.' -ForegroundColor Yellow }
+    if ($CompareNative -and -not $Wasm) { throw 'CompareNative requires -Wasm' }
+    if ($Wasm) {
+        if ($CompareNative) {
+            py -3 -m aegiscode wasm validate --trusted --compare --timeout 180
+        } else {
+            py -3 -m aegiscode wasm validate --trusted --timeout 180
+        }
+        if ($LASTEXITCODE -ne 0) { throw 'WASM gate failed' }
+    } else { Write-Host 'WASM gate NOT RUN.' -ForegroundColor Yellow }
     Write-Host 'QUALITY GATE PASS (selected checks)' -ForegroundColor Green
 } finally {
     Pop-Location

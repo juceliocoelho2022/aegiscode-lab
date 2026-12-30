@@ -1,0 +1,7 @@
+Package {
+    name: "aegis_wasm"
+    version: "0.1.0"
+    entry: "aegis_wasm.root"
+    caps: []
+    ffi: Ffi { symbols: ["aegis_score"] }
+}

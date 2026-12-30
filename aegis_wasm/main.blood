@@ -1,0 +1,23 @@
+namespace aegis_wasm
+
+// Pure deterministic workload. The lab only invokes bounded i32 inputs.
+pub fn score(a: i32, b: i32) -> i32 {
+    a * 3 + b
+}
+
+@export("aegis_score")
+pub fn export_score(a: i32, b: i32) -> i32 {
+    score(a, b)
+}
+
+// Build anchor for the shared library (not a CLI entry).
+pub fn root() -> i32 {
+    score(1, 2)
+}
+
+test "positive operands" { assert score(7, 9) == 30 }
+test "zero" { assert score(0, 0) == 0 }
+test "negative operand" { assert score(-8, 5) == -19 }
+test "negative result" { assert score(-6, -7) == -25 }
+test "upper lab input" { assert score(1000, 1000) == 4000 }
+test "mixed inputs" { assert score(3, -9) == 0 }

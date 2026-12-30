@@ -8,7 +8,7 @@ from .web import serve
 from .agents import AgentStore, models, propose, MODES
 from .studio import read_source
 from .workflows import WorkflowStore, validate
-from . import sandbox
+from . import sandbox, wasm
 
 def main():
     parser = argparse.ArgumentParser(prog="aegiscode", description="AegisCode Lab")
@@ -75,6 +75,15 @@ def main():
             a.add_argument("--cpu", type=float, choices=(0.5,1.0,2.0), default=1.0)
             a.add_argument("--memory", type=int, choices=(512,1024,2048), default=1024)
             a.add_argument("--timeout", type=int, default=90)
+    p = sub.add_parser("wasm", help="Laboratório WebAssembly experimental")
+    ws = p.add_subparsers(dest="wasm_action", required=True)
+    ws.add_parser("doctor")
+    ws.add_parser("history")
+    w = ws.add_parser("validate")
+    w.add_argument("--workspace",type=Path,default=Path.cwd())
+    w.add_argument("--trusted",action="store_true",required=True)
+    w.add_argument("--compare",action="store_true",help="Compara ABI com cdylib nativa confiável")
+    w.add_argument("--timeout",type=int,default=180)
     args = parser.parse_args()
     try:
         if args.action == "policy":
@@ -139,6 +148,17 @@ def main():
                 approved=args.approved,run=args.run,cpu=args.cpu,memory=args.memory,timeout=args.timeout)
             print(json.dumps(result,ensure_ascii=False,indent=2))
             return 0 if result["status"] == "PASS" else 1
+        if args.action == "wasm":
+            if args.wasm_action == "doctor":
+                print(json.dumps(wasm.tools(),ensure_ascii=False,indent=2))
+                return 0
+            storage=wasm.WasmStore(args.db)
+            if args.wasm_action == "history":
+                print(json.dumps(storage.history(),ensure_ascii=False,indent=2))
+                return 0
+            result=wasm.validate(storage,args.workspace,trusted=args.trusted,compare=args.compare,timeout=args.timeout)
+            print(json.dumps(result,ensure_ascii=False,indent=2))
+            return 0 if result["status"]=="PASS" else 1
         store = Store(args.db)
         if args.action == "serve":
             serve(store, args.port, args.workspace)

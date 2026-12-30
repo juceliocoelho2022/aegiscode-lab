@@ -253,4 +253,3 @@ def validate(store, workspace, project, image, approved=False, run=False, cpu=1.
             result["status"] = "UNAVAILABLE"
             result["reason"] = str(exc)[:2000]
     return {"id": store.add(result), **result}
-

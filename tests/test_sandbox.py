@@ -72,6 +72,8 @@ class SandboxTests(unittest.TestCase):
             self.assertNotIn(opt,a)
         self.assertEqual(a[a.index("--network")+1],"none")
         self.assertEqual(a[-2:], [IMAGE,"run"])
+        self.assertIn("BLOOD_CACHE_DIR=/tmp/blood-cache",a)
+        self.assertNotIn("BLOOD_CACHE_DIR=/work/.cache",a)
     def test_invalid_commands(self):
         for action,image,cpu,mem in [("bash",IMAGE,1,1024),("run","tag",1,1024),("run",IMAGE,8,1024),("run",IMAGE,1,128)]:
             with self.assertRaises(ValueError): sb.create_args("test",image,action,cpu,mem)

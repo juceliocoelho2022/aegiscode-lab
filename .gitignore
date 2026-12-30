@@ -9,3 +9,5 @@ blood_demo/
 *.db
 .pytest_cache/
 .coverage
+
+wasm_out/

@@ -7,12 +7,14 @@ from .studio import list_projects, read_source, toolchain, workspace_root
 from .agents import AgentStore
 from .workflows import WorkflowStore
 from .sandbox import SandboxStore
+from .wasm import WasmStore
 
 def make_server(store, port, workspace):
     root = workspace_root(workspace)
     agents = AgentStore(store.path)
     workflows = WorkflowStore(store.path)
     sandboxes = SandboxStore(store.path)
+    wasms = WasmStore(store.path)
     html = Path(__file__).with_name("dashboard.html").read_bytes()
     class Handler(BaseHTTPRequestHandler):
         def send_content(self, code, content, mime):
@@ -21,7 +23,10 @@ def make_server(store, port, workspace):
             self.send_header("Content-Length", str(len(content)))
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
+            csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"
+            if urlsplit(self.path).path in ("/wasm-lab","/wasm_worker.mjs","/wasm_runtime.mjs"):
+                csp = "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'"
+            self.send_header("Content-Security-Policy", csp)
             self.end_headers()
             self.wfile.write(content)
         def send_json(self, code, value):
@@ -49,6 +54,12 @@ def make_server(store, port, workspace):
                     self.send_json(200, {"workflows": workflows.history()})
                 elif url.path == "/api/sandbox":
                     self.send_json(200, {"sandboxes": sandboxes.history()})
+                elif url.path == "/api/wasm":
+                    self.send_json(200, {"wasm_runs": wasms.history()})
+                elif url.path == "/wasm-lab":
+                    self.send_content(200,Path(__file__).with_name("wasm_browser.html").read_bytes(),"text/html; charset=utf-8")
+                elif url.path in ("/wasm_worker.mjs","/wasm_runtime.mjs"):
+                    self.send_content(200,Path(__file__).with_name(url.path[1:]).read_bytes(),"text/javascript; charset=utf-8")
                 elif url.path == "/api/projects":
                     self.send_json(200, {"projects": list_projects(root)})
                 elif url.path == "/api/source":

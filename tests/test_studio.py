@@ -98,6 +98,13 @@ class StudioTests(unittest.TestCase):
                 self.assertEqual(json.load(response)["workflows"][0]["status"],"RUNNING")
             with urlopen(url+"/api/sandbox",timeout=3) as response:
                 self.assertEqual(json.load(response)["sandboxes"],[])
+            with urlopen(url+"/api/wasm",timeout=3) as response:
+                self.assertEqual(json.load(response)["wasm_runs"],[])
+            with urlopen(url+"/wasm-lab",timeout=3) as response:
+                self.assertIn(b"WebAssembly Lab",response.read())
+                self.assertIn("'wasm-unsafe-eval'",response.headers["Content-Security-Policy"])
+            with urlopen(url+"/wasm_worker.mjs",timeout=3) as response:
+                self.assertIn(b"evaluateWasm",response.read())
             with urlopen(url+"/api/projects",timeout=3) as response:
                 self.assertEqual(json.load(response)["projects"][0]["name"],"demo")
             with urlopen(url+"/api/source?project=demo&file=main.blood",timeout=3) as response:
