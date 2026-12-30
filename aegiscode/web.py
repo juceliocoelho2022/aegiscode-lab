@@ -1,9 +1,12 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit, parse_qs
 import json
 from .core import CAPABILITIES, PROFILES, compiler_available
+from .studio import list_projects, read_source, toolchain, workspace_root
 
-def serve(store, port):
+def make_server(store, port, workspace):
+    root = workspace_root(workspace)
     html = Path(__file__).with_name("dashboard.html").read_bytes()
     class Handler(BaseHTTPRequestHandler):
         def send_content(self, code, content, mime):
@@ -15,19 +18,40 @@ def serve(store, port):
             self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
             self.end_headers()
             self.wfile.write(content)
+        def send_json(self, code, value):
+            self.send_content(code, json.dumps(value).encode(), "application/json; charset=utf-8")
         def do_GET(self):
-            if self.path == "/":
-                self.send_content(200, html, "text/html; charset=utf-8")
-            elif self.path == "/api/status":
-                result = {"compiler": compiler_available(), "runs": store.all(), "stats": store.stats(),
-                          "profiles": {name: sorted(caps) for name,caps in PROFILES.items()},
-                          "capabilities": CAPABILITIES}
-                self.send_content(200, json.dumps(result).encode(), "application/json; charset=utf-8")
-            else:
-                self.send_content(404, b"Not found", "text/plain")
+            # Block browser DNS rebinding and cross-origin requests.
+            if self.headers.get("Host") not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}"):
+                self.send_json(403, {"error": "Host não permitido"})
+                return
+            origin = self.headers.get("Origin")
+            if origin and origin not in (f"http://127.0.0.1:{self.server.server_port}", f"http://localhost:{self.server.server_port}"):
+                self.send_json(403, {"error": "Origem não permitida"})
+                return
+            url = urlsplit(self.path)
+            try:
+                if url.path == "/":
+                    self.send_content(200, html, "text/html; charset=utf-8")
+                elif url.path == "/api/status":
+                    self.send_json(200, {"compiler": compiler_available(), "runs": store.all(), "stats": store.stats(),
+                         "profiles": {name: sorted(caps) for name,caps in PROFILES.items()},
+                         "capabilities": CAPABILITIES, "toolchain": toolchain()})
+                elif url.path == "/api/projects":
+                    self.send_json(200, {"projects": list_projects(root)})
+                elif url.path == "/api/source":
+                    args = parse_qs(url.query)
+                    self.send_json(200, {"content": read_source(root, args.get("project", [""])[0], args.get("file", [""])[0])})
+                else:
+                    self.send_json(404, {"error": "Não encontrado"})
+            except (ValueError, OSError, UnicodeError):
+                self.send_json(400, {"error": "Projeto ou arquivo indisponível"})
         def log_message(self, *args):
             pass
-    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
+    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+
+def serve(store, port, workspace=Path.cwd()):
+    with make_server(store, port, workspace) as server:
         print(f"AegisCode Lab: http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()

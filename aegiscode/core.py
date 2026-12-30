@@ -57,8 +57,8 @@ class Store:
 def compiler_available() -> bool:
     return shutil.which("blood") is not None
 
-def invoke(command: str, project: Path, timeout: int = 90) -> dict:
-    if command not in COMMANDS:
+def invoke(command: str, project: Path, timeout: int = 90, *, trusted: bool = False) -> dict:
+    if command not in COMMANDS and not (command == "run" and trusted):
         raise ValueError("Comando não permitido")
     if not 1 <= timeout <= 600:
         raise ValueError("Timeout deve estar entre 1 e 600")

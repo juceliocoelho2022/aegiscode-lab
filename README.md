@@ -1,4 +1,4 @@
-# AegisCode Lab v0.1.1
+# AegisCode Lab v0.2.0
 Laboratório independente para aprender programação orientada a agentes, Blood, QA e governança de código. Idealizado para portfólio de Jucelio Coelho.
 
 ## Requisitos e início (Windows)
@@ -50,3 +50,25 @@ Os testes do adaptador usam mocks; não substituem teste com o compilador real.
 ## Correções da versão 0.1.1
 - Fechamento explícito de todas as conexões SQLite após transações, incluindo exceções. Evita bloqueio de arquivos temporários no Windows.
 - Teste de regressão verifica cada conexão fechada e a remoção do banco temporário.
+
+## Blood Compiler Studio 0.2.0
+
+```powershell
+py -3 -m aegiscode doctor
+py -3 -m aegiscode projects
+py -3 -m aegiscode serve
+```
+
+O painel tem inventário de projetos, editor local com destaque heurístico de sintaxe, exportação de código, console de histórico, diagnóstico do PATH e três temas. Para criar um projeto Blood real: `py -3 -m aegiscode new meu_projeto`.
+Para executar código local confiável: `py -3 -m aegiscode run --project aegis_math --trusted`.
+
+### Quality Gate nativo no Windows
+
+```powershell
+pwsh -File .\Test-AegisCode.ps1 -Blood
+```
+
+Executa Python e `blood check`, `blood test` e `blood run` para os dois módulos. Sem `-Blood`, executa apenas Python. O CI existente continua testando Python em Linux/Windows. Não instala ferramentas automaticamente. O novo módulo Blood não foi compilado no ambiente de empacotamento; requer a validação local com Blood 0.0.26.
+
+### Segurança
+O servidor continua limitado a localhost. A API é somente leitura; o workspace selecionado é considerado confiável e não deve conter segredos em fontes Blood. Rejeita caminhos fora do projeto, links e arquivos acima de 256 KiB; não é sandbox nem proteção contra corridas de filesystem provocadas por outros processos locais. O editor não altera arquivos no disco nem executa código pela web. Consulte docs/STUDIO.md.

@@ -1,0 +1,55 @@
+namespace aegis_algorithms
+
+pub fn maior(a: i64, b: i64) -> i64 {
+    if a > b { a } else { b }
+}
+
+pub fn menor(a: i64, b: i64) -> i64 {
+    if a < b { a } else { b }
+}
+
+pub fn area_retangulo(base: i64, altura: i64) -> i64 {
+    base * altura
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let maximo = maior(12, 7)
+    let minimo = menor(12, 7)
+    let area = area_retangulo(8, 5)
+    std.sys.Stdio.write_out("AegisCode Algorithm Lab\n")?
+    std.sys.Stdio.write_out("Maior: $maximo\n")?
+    std.sys.Stdio.write_out("Menor: $minimo\n")?
+    std.sys.Stdio.write_out("Area: $area\n")?
+}
+
+test "maior crescente" {
+    assert maior(1, 9) == 9
+}
+
+test "maior decrescente" {
+    assert maior(9, 1) == 9
+}
+
+test "maior iguais" {
+    assert maior(7, 7) == 7
+}
+
+test "menor crescente" {
+    assert menor(1, 9) == 1
+}
+
+test "menor negativo" {
+    assert menor(-5, -2) == -5
+}
+
+test "menor iguais" {
+    assert menor(7, 7) == 7
+}
+
+test "area do retangulo" {
+    assert area_retangulo(8, 5) == 40
+}
+
+test "area nula" {
+    assert area_retangulo(0, 5) == 0
+}

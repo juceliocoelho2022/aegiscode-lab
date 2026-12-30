@@ -1,0 +1,5 @@
+Package {
+    name: "aegis_algorithms"
+    version: "0.1.0"
+    entry: "aegis_algorithms.main"
+}
