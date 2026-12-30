@@ -96,6 +96,8 @@ class StudioTests(unittest.TestCase):
                 self.assertEqual(json.load(response)["proposals"][0]["status"],"PENDING")
             with urlopen(url+"/api/workflows",timeout=3) as response:
                 self.assertEqual(json.load(response)["workflows"][0]["status"],"RUNNING")
+            with urlopen(url+"/api/sandbox",timeout=3) as response:
+                self.assertEqual(json.load(response)["sandboxes"],[])
             with urlopen(url+"/api/projects",timeout=3) as response:
                 self.assertEqual(json.load(response)["projects"][0]["name"],"demo")
             with urlopen(url+"/api/source?project=demo&file=main.blood",timeout=3) as response:

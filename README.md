@@ -1,4 +1,4 @@
-# AegisCode Lab v0.4.0
+# AegisCode Lab v0.5.0
 Laboratório independente para aprender programação orientada a agentes, Blood, QA e governança de código. Idealizado para portfólio de Jucelio Coelho.
 
 ## Requisitos e início (Windows)
@@ -122,3 +122,25 @@ Não é atestado de integridade de dependências, sandbox, nem controle contra a
 A validação usa o mesmo banco SQLite existente. O painel é somente leitura.
 O exemplo aegis_workflow possui seis testes de regras conceituais, a validar com Blood real.
 Consulte docs/WORKFLOWS.md.
+
+
+## v0.5.0 — Agent Sandbox (experimental)
+
+O novo CLI sandbox é separado do workflow nativo. A execução requer Docker local Linux,
+imagem confiável e confirmação explícita. Não há fallback nativo.
+
+```powershell
+py -3 -m aegiscode sandbox analyze --project aegis_security
+docker build --platform linux/amd64 -t aegiscode-blood:0.0.26 ./sandbox
+py -3 -m aegiscode sandbox validate --project aegis_security --approved --run --timeout 180
+py -3 -m aegiscode sandbox history
+```
+
+O build baixa o Blood Linux 0.0.26 com SHA-256 fixado na release oficial.
+Durante a execução o Docker recebe somente um snapshot tar das fontes do primeiro nível
+via stdin, sem montagem do workspace. A imagem deve estar instalada localmente.
+A análise lexical de capabilities não é um analisador semântico nem controle de acesso.
+O Docker aplica limites reais configurados, mas não constitui proteção absoluta contra
+código hostil ou falhas do daemon/kernel. Use somente projetos e imagens confiáveis.
+O dashboard mantém acesso somente leitura ao histórico.
+Veja docs/SANDBOX.md.

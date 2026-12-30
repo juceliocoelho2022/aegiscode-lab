@@ -8,6 +8,7 @@ from .web import serve
 from .agents import AgentStore, models, propose, MODES
 from .studio import read_source
 from .workflows import WorkflowStore, validate
+from . import sandbox
 
 def main():
     parser = argparse.ArgumentParser(prog="aegiscode", description="AegisCode Lab")
@@ -60,6 +61,20 @@ def main():
     wf.add_parser("history")
     w = wf.add_parser("show")
     w.add_argument("id", type=int)
+    p = sub.add_parser("sandbox", help="Execução Docker experimental, sem fallback")
+    sb = p.add_subparsers(dest="sandbox_action", required=True)
+    sb.add_parser("history")
+    for action in ("analyze", "validate"):
+        a = sb.add_parser(action)
+        a.add_argument("--workspace", type=Path, default=Path.cwd())
+        a.add_argument("--project", required=True)
+        if action == "validate":
+            a.add_argument("--image", default="aegiscode-blood:0.0.26")
+            a.add_argument("--approved", action="store_true", required=True)
+            a.add_argument("--run", action="store_true")
+            a.add_argument("--cpu", type=float, choices=(0.5,1.0,2.0), default=1.0)
+            a.add_argument("--memory", type=int, choices=(512,1024,2048), default=1024)
+            a.add_argument("--timeout", type=int, default=90)
     args = parser.parse_args()
     try:
         if args.action == "policy":
@@ -111,6 +126,19 @@ def main():
             result = workflows.history() if args.workflow_action == "history" else workflows.get(args.id)
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0
+        if args.action == "sandbox":
+            if args.sandbox_action == "analyze":
+                result = sandbox.analyze(sandbox.snapshot(args.workspace,args.project))
+                print(json.dumps(result,ensure_ascii=False,indent=2))
+                return 0 if result["decision"] == "ALLOW" else 1
+            storage = sandbox.SandboxStore(args.db)
+            if args.sandbox_action == "history":
+                print(json.dumps(storage.history(),ensure_ascii=False,indent=2))
+                return 0
+            result = sandbox.validate(storage,args.workspace,args.project,args.image,
+                approved=args.approved,run=args.run,cpu=args.cpu,memory=args.memory,timeout=args.timeout)
+            print(json.dumps(result,ensure_ascii=False,indent=2))
+            return 0 if result["status"] == "PASS" else 1
         store = Store(args.db)
         if args.action == "serve":
             serve(store, args.port, args.workspace)

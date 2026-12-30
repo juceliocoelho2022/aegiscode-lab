@@ -1,0 +1,30 @@
+namespace aegis_security
+
+// Exercicio conceitual: valida um perfil de limites de recursos.
+// Nao configura Docker nem aplica permissoes reais.
+pub fn permitir(cpu: i64, memoria: i64, rede: i64) -> i64 {
+    if cpu < 1 { 0 } else {
+        if cpu > 2 { 0 } else {
+            if memoria < 512 { 0 } else {
+                if memoria > 2048 { 0 } else {
+                    if rede == 0 { 1 } else { 0 }
+                }
+            }
+        }
+    }
+}
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let seguro = permitir(1, 1024, 0)
+    let negado = permitir(1, 1024, 1)
+    std.sys.Stdio.write_out("AegisCode Security Lab\n")?
+    std.sys.Stdio.write_out("Perfil aceito: $seguro\n")?
+    std.sys.Stdio.write_out("Rede negada: $negado\n")?
+}
+test "perfil valido" { assert permitir(1, 1024, 0) == 1 }
+test "limite inferior" { assert permitir(1, 512, 0) == 1 }
+test "limite superior" { assert permitir(2, 2048, 0) == 1 }
+test "cpu invalida" { assert permitir(0, 1024, 0) == 0 }
+test "cpu excessiva" { assert permitir(3, 1024, 0) == 0 }
+test "ram insuficiente" { assert permitir(1, 256, 0) == 0 }
+test "ram excessiva" { assert permitir(1, 4096, 0) == 0 }
+test "rede negada" { assert permitir(1, 1024, 1) == 0 }
