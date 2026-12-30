@@ -8,6 +8,7 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 from unittest.mock import patch
 from aegiscode.core import Store, invoke
+from aegiscode.agents import AgentStore
 from aegiscode.studio import create_project, list_projects, read_source, toolchain, valid_name, MAX_SOURCE
 from aegiscode.web import make_server
 
@@ -77,7 +78,9 @@ class StudioTests(unittest.TestCase):
         with self.assertRaises(ValueError): invoke("run",self.root)
 
     def test_http_endpoints(self):
-        server=make_server(Store(self.root/"db.sqlite3"),0,self.root)
+        store=Store(self.root/"db.sqlite3")
+        AgentStore(store.path).add("qwen","review","task","","proposal")
+        server=make_server(store,0,self.root)
         thread=threading.Thread(target=server.serve_forever,daemon=True)
         thread.start()
         try:
@@ -87,6 +90,8 @@ class StudioTests(unittest.TestCase):
             with urlopen(url+"/api/status",timeout=3) as response:
                 self.assertIn("toolchain",json.load(response))
                 self.assertIn("frame-ancestors",response.headers["Content-Security-Policy"])
+            with urlopen(url+"/api/agents",timeout=3) as response:
+                self.assertEqual(json.load(response)["proposals"][0]["status"],"PENDING")
             with urlopen(url+"/api/projects",timeout=3) as response:
                 self.assertEqual(json.load(response)["projects"][0]["name"],"demo")
             with urlopen(url+"/api/source?project=demo&file=main.blood",timeout=3) as response:
@@ -99,7 +104,10 @@ class StudioTests(unittest.TestCase):
                 (Request(url+"/api/status",data=b"{}",method="POST"),501),
             ]:
                 with self.assertRaises(HTTPError) as ctx: urlopen(request,timeout=3)
-                self.assertEqual(ctx.exception.code,code)
+                try:
+                    self.assertEqual(ctx.exception.code,code)
+                finally:
+                    ctx.exception.close()
         finally:
             server.shutdown()
             server.server_close()

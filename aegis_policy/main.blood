@@ -1,0 +1,43 @@
+namespace aegis_policy
+
+// Exercicio conceitual: 1 = aprovar; 0 = negar.
+// Nao aplica permissoes reais nem executa agentes.
+pub fn avaliar(risco: i64, aprovacao: i64) -> i64 {
+    if risco < 0 { 0 } else {
+        if risco > 2 { 0 } else {
+            if aprovacao == 1 { 1 } else { 0 }
+        }
+    }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let baixo_risco = avaliar(1, 1)
+    let alto_risco = avaliar(3, 1)
+    std.sys.Stdio.write_out("AegisCode Policy Lab\n")?
+    std.sys.Stdio.write_out("Baixo risco: $baixo_risco\n")?
+    std.sys.Stdio.write_out("Alto risco: $alto_risco\n")?
+}
+
+test "baixo risco aprovado" {
+    assert avaliar(1, 1) == 1
+}
+
+test "limite de risco" {
+    assert avaliar(2, 1) == 1
+}
+
+test "sem aprovacao" {
+    assert avaliar(1, 0) == 0
+}
+
+test "alto risco negado" {
+    assert avaliar(3, 1) == 0
+}
+
+test "risco invalido" {
+    assert avaliar(-1, 1) == 0
+}
+
+test "aprovacao invalida" {
+    assert avaliar(1, 2) == 0
+}

@@ -4,9 +4,11 @@ from urllib.parse import urlsplit, parse_qs
 import json
 from .core import CAPABILITIES, PROFILES, compiler_available
 from .studio import list_projects, read_source, toolchain, workspace_root
+from .agents import AgentStore
 
 def make_server(store, port, workspace):
     root = workspace_root(workspace)
+    agents = AgentStore(store.path)
     html = Path(__file__).with_name("dashboard.html").read_bytes()
     class Handler(BaseHTTPRequestHandler):
         def send_content(self, code, content, mime):
@@ -37,6 +39,8 @@ def make_server(store, port, workspace):
                     self.send_json(200, {"compiler": compiler_available(), "runs": store.all(), "stats": store.stats(),
                          "profiles": {name: sorted(caps) for name,caps in PROFILES.items()},
                          "capabilities": CAPABILITIES, "toolchain": toolchain()})
+                elif url.path == "/api/agents":
+                    self.send_json(200, {"proposals": agents.history()})
                 elif url.path == "/api/projects":
                     self.send_json(200, {"projects": list_projects(root)})
                 elif url.path == "/api/source":

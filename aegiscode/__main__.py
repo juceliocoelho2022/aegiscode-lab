@@ -5,6 +5,8 @@ import subprocess
 from .studio import list_projects, create_project, toolchain
 from .core import Store, invoke, policy, export_report
 from .web import serve
+from .agents import AgentStore, models, propose, MODES
+from .studio import read_source
 
 def main():
     parser = argparse.ArgumentParser(prog="aegiscode", description="AegisCode Lab")
@@ -30,6 +32,22 @@ def main():
     p.add_argument("caps", nargs="*")
     p = sub.add_parser("export")
     p.add_argument("path", type=Path)
+    p = sub.add_parser("ai", help="Assistente Ollama local, somente propostas")
+    ai = p.add_subparsers(dest="ai_action", required=True)
+    ai.add_parser("models")
+    ai.add_parser("history")
+    a = ai.add_parser("ask")
+    a.add_argument("--model", required=True)
+    a.add_argument("--mode", choices=MODES, default="generate")
+    a.add_argument("--task", required=True)
+    a.add_argument("--workspace", type=Path, default=Path.cwd())
+    a.add_argument("--project")
+    a.add_argument("--source")
+    a.add_argument("--run-id", type=int)
+    a.add_argument("--timeout", type=int, default=120)
+    for action in ("approve","reject"):
+        a = ai.add_parser(action)
+        a.add_argument("id", type=int)
     args = parser.parse_args()
     try:
         if args.action == "policy":
@@ -44,6 +62,32 @@ def main():
             return 0 if result["exit_code"] == 0 else 1
         if args.action == "doctor":
             print(json.dumps(toolchain(), ensure_ascii=False, indent=2))
+            return 0
+        if args.action == "ai":
+            if args.ai_action == "models":
+                print(json.dumps(models(), ensure_ascii=False, indent=2))
+                return 0
+            agents = AgentStore(args.db)
+            if args.ai_action == "history":
+                print(json.dumps(agents.history(), ensure_ascii=False, indent=2))
+                return 0
+            if args.ai_action in ("approve", "reject"):
+                agents.decide(args.id, "APPROVED" if args.ai_action=="approve" else "REJECTED")
+                print("Decisão registrada. Nenhuma execução ou alteração de arquivo.")
+                return 0
+            context = ""
+            if bool(args.project) != bool(args.source):
+                raise ValueError("Informe --project e --source juntos")
+            if args.project:
+                context = read_source(args.workspace, args.project, args.source)[:4000]
+            if args.run_id is not None:
+                record = Store(args.db).get(args.run_id)
+                if record is None:
+                    raise ValueError("Execução não encontrada")
+                context = (context + "\nLOG: " + record["output"][-4000:])[-4000:]
+            response = propose(args.model,args.mode,args.task,context,args.timeout)
+            ident = agents.add(args.model,args.mode,args.task,context,response)
+            print(json.dumps({"id":ident,"status":"PENDING","response":response,"review":"Nenhuma execução automática."},ensure_ascii=False,indent=2))
             return 0
         store = Store(args.db)
         if args.action == "serve":

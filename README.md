@@ -1,4 +1,4 @@
-# AegisCode Lab v0.2.0
+# AegisCode Lab v0.3.0
 Laboratório independente para aprender programação orientada a agentes, Blood, QA e governança de código. Idealizado para portfólio de Jucelio Coelho.
 
 ## Requisitos e início (Windows)
@@ -33,7 +33,7 @@ Opção global `--db caminho.sqlite3` deve preceder o subcomando.
 
 ## Segurança / limitações
 Não é plataforma de produção, sandbox ou serviço multiusuário. A política é conceitual; Fs não distingue leitura de escrita. Não execute comandos em projetos desconhecidos: testes podem executar código com suas permissões. Timeout não é isolamento nem garante encerramento de descendentes. Resultados e caminhos podem conter informações sensíveis, não publique o banco sem revisão. Logs persistidos são limitados aos últimos 16 mil caracteres da saída; subprocesso ainda usa memória para capturar saída. Não há autenticação: mantenha o painel local, não exponha porta.
-Blood é pré-alfa. A integração real depende da instalação local e deve ser validada no seu ambiente. Não há IA generativa ou execução autônoma nesta versão.
+Blood é pré-alfa. A integração real depende da instalação local e deve ser validada no seu ambiente. Não há execução autônoma; a integração Ollama experimental está descrita na seção v0.3.0.
 
 ## Testes
 ```powershell
@@ -72,3 +72,34 @@ Executa Python e `blood check`, `blood test` e `blood run` para os dois módulos
 
 ### Segurança
 O servidor continua limitado a localhost. A API é somente leitura; o workspace selecionado é considerado confiável e não deve conter segredos em fontes Blood. Rejeita caminhos fora do projeto, links e arquivos acima de 256 KiB; não é sandbox nem proteção contra corridas de filesystem provocadas por outros processos locais. O editor não altera arquivos no disco nem executa código pela web. Consulte docs/STUDIO.md.
+
+## Blood AI Agent Engineering v0.3.0
+
+O assistente usa Ollama em 127.0.0.1:11434, sem dependências Python adicionais.
+Confira modelos locais com `ollama list` e `py -3 -m aegiscode ai models`.
+Exemplo com modelo previamente instalado:
+
+```powershell
+py -3 -m aegiscode ai ask --model qwen2.5:3b --mode review --task "Explique a funcao somar" --project aegis_math --source main.blood
+py -3 -m aegiscode ai history
+py -3 -m aegiscode ai approve 1
+```
+
+Use o ID exibido por ask. Modo explain permite --run-id ID para anexar saída de uma verificação registrada.
+Outros modos: generate, tests e review. Aprovação e rejeição são decisões de auditoria, não autorização automática de execução.
+O conteúdo da resposta deve ser revisado. O modelo não possui ferramentas. Nenhum arquivo é modificado automaticamente.
+Contexto de fonte e log é previamente limitado a 4000 caracteres; o banco registra seu SHA-256, tarefa, resposta e decisão.
+A resposta pode repetir dados de contexto. Não envie senhas, tokens ou dados pessoais.
+O filtro de nomes cloud e o endpoint fixo não garantem que uma instalação Ollama customizada não encaminhe requisições: use modelo e configuração realmente locais.
+O hash verifica consistência, não autenticação nem proteção contra alteração do próprio banco.
+Prompt de separação de dados e ausência de ferramentas reduzem risco de prompt injection; não o eliminam.
+A v0.3.0 corrige HTTPError não fechado nos testes de API no Python 3.15.
+O exercício Blood aegis_policy demonstra uma regra conceitual de aprovação; não é uma política de segurança real.
+
+```powershell
+pwsh -File .\Test-AegisCode.ps1 -Blood
+pwsh -File .\Test-AegisCode.ps1 -AI -Model qwen2.5:3b
+```
+
+O gate AI é opcional e gera apenas uma proposta pendente. Não baixa modelos. Os testes Python usam doubles do Ollama;
+compilação Blood e a conexão real Ollama requerem verificação no ambiente do usuário.

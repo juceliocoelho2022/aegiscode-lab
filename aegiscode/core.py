@@ -50,6 +50,12 @@ class Store:
             return [dict(row) for row in db.execute(
                 "SELECT * FROM runs ORDER BY id DESC LIMIT ?", (limit,))]
 
+    def get(self, ident: int):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.row_factory = sqlite3.Row
+            row = db.execute("SELECT * FROM runs WHERE id=?", (ident,)).fetchone()
+            return dict(row) if row else None
+
     def stats(self):
         with closing(sqlite3.connect(self.path)) as db, db:
             return dict(db.execute("SELECT status, COUNT(*) FROM runs GROUP BY status"))
