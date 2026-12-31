@@ -8,7 +8,7 @@ from .web import serve
 from .agents import AgentStore, models, propose, MODES
 from .studio import read_source
 from .workflows import WorkflowStore, validate
-from . import sandbox, wasm, orchestration
+from . import sandbox, wasm, orchestration, observability
 
 def main():
     parser = argparse.ArgumentParser(prog="aegiscode", description="AegisCode Lab")
@@ -112,6 +112,16 @@ def main():
             a.add_argument("--note",default="")
         if action=="approve":
             a.add_argument("--acknowledge-partial",action="store_true")
+            a.add_argument("--require-quality",action="store_true",help="Exige gate estrutural aprovado")
+    p=sub.add_parser("observe",help="Telemetria verificada e avaliação estrutural")
+    obs=p.add_subparsers(dest="obs_action",required=True)
+    obs.add_parser("registry")
+    a=obs.add_parser("summary"); a.add_argument("--limit",type=int,default=100)
+    obs.add_parser("metrics")
+    for action in ("trace","evaluate","gate","otlp"):
+        a=obs.add_parser(action); a.add_argument("id",type=int)
+        if action=="otlp":
+            a.add_argument("--send",action="store_true",help="Envia apenas métricas de span ao collector local")
     args = parser.parse_args()
     try:
         if args.action == "policy":
@@ -187,6 +197,25 @@ def main():
             result=wasm.validate(storage,args.workspace,trusted=args.trusted,compare=args.compare,timeout=args.timeout)
             print(json.dumps(result,ensure_ascii=False,indent=2))
             return 0 if result["status"]=="PASS" else 1
+        if args.action=="observe":
+            action=args.obs_action
+            o=orchestration.OrchestrationStore(args.db)
+            if action=="registry":
+                result=observability.registry()
+            elif action=="summary":
+                result=observability.overview(o,args.limit)
+            elif action=="metrics":
+                print(observability.prometheus(o),end="")
+                return 0
+            else:
+                record=observability.trace(o,args.id)
+                if action=="trace": result=record
+                elif action=="otlp":
+                    result=observability.otlp(record)
+                    if args.send: result=observability.send_otlp(result)
+                else: result=record["quality"]
+            print(json.dumps(result,ensure_ascii=False,indent=2))
+            return 1 if action=="gate" and result["verdict"]!="PASS" else 0
         if args.action=="orchestrate":
             action=args.orch_action
             if action=="roles":
@@ -216,7 +245,7 @@ def main():
                 o.recover(args.id,args.confirm_stopped)
                 result=o.public(o.get(args.id))
             else:
-                o.decide(args.id,"APPROVED" if action=="approve" else "REJECTED",args.note,getattr(args,"acknowledge_partial",False))
+                o.decide(args.id,"APPROVED" if action=="approve" else "REJECTED",args.note,getattr(args,"acknowledge_partial",False),getattr(args,"require_quality",False))
                 result=o.public(o.get(args.id))
             print(json.dumps(result,ensure_ascii=False,indent=2))
             if action in ("start","resume") and result["status"] not in ("READY","PENDING_REVIEW","APPROVED"):

@@ -1,4 +1,4 @@
-# AegisCode Lab v0.7.0
+# AegisCode Lab v0.8.0
 Laboratório independente para aprender programação orientada a agentes, Blood, QA e governança de código. Idealizado para portfólio de Jucelio Coelho.
 
 ## Requisitos e início (Windows)
@@ -187,3 +187,23 @@ Se respostas forem truncadas, a aprovação exige --acknowledge-partial.
 A reserva de tokens limita a soma de quotas de saída solicitadas, não o total
 de tokens de entrada/saída nem recursos efetivamente utilizados pelo runtime.
 Veja docs/MULTI_AGENT.md.
+
+
+## v0.8.0 — Agent Observability, Evaluation & Governance
+As investigações da v0.7.0 são lidas diretamente do SQLite, sem migração ou alteração.
+O painel apresenta latência, P95, tokens reportados, duplicidade e gate estrutural
+para as últimas 100 investigações verificadas. O registry lista seis papéis fixos.
+A avaliação não verifica correção semântica; não é uma autorização de execução.
+
+```powershell
+py -3 -m aegiscode observe registry
+py -3 -m aegiscode observe summary
+py -3 -m aegiscode observe trace 1
+py -3 -m aegiscode observe evaluate 1
+py -3 -m aegiscode observe gate 1
+py -3 -m aegiscode serve --port 8766
+```
+A decisão continua humana; a opção `orchestrate approve 1 --require-quality`
+exige gate estrutural aprovado além da revisão. O gate retorna código 1 quando
+reprova. Consulte [OBSERVABILITY.md](docs/OBSERVABILITY.md) para uso de Prometheus,
+dashboard Grafana e exportação OTLP de traces reconstruídos.

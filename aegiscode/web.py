@@ -9,6 +9,7 @@ from .workflows import WorkflowStore
 from .sandbox import SandboxStore
 from .wasm import WasmStore
 from .orchestration import OrchestrationStore
+from . import observability
 
 def make_server(store, port, workspace):
     root = workspace_root(workspace)
@@ -67,6 +68,15 @@ def make_server(store, port, workspace):
                 elif url.path == "/api/orchestration":
                     ident=int(parse_qs(url.query).get("id",["0"])[0])
                     self.send_json(200,orchestrations.public(orchestrations.get(ident)))
+                elif url.path == "/metrics":
+                    self.send_content(200,observability.prometheus(orchestrations).encode(),"text/plain; version=0.0.4; charset=utf-8")
+                elif url.path == "/api/observability":
+                    self.send_json(200,observability.overview(orchestrations))
+                elif url.path == "/api/agent-registry":
+                    self.send_json(200,observability.registry())
+                elif url.path == "/api/trace":
+                    ident=int(parse_qs(url.query).get("id",["0"])[0])
+                    self.send_json(200,observability.trace(orchestrations,ident))
                 elif url.path == "/api/projects":
                     self.send_json(200, {"projects": list_projects(root)})
                 elif url.path == "/api/source":

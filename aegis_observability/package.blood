@@ -1,0 +1,5 @@
+Package {
+    name: "aegis_observability"
+    version: "0.1.0"
+    entry: "aegis_observability.main"
+}

@@ -113,6 +113,16 @@ class StudioTests(unittest.TestCase):
                 record=json.load(response)
                 self.assertEqual(record["completed"],0)
                 self.assertNotIn("context",record)
+            with urlopen(url+"/api/observability",timeout=3) as response:
+                self.assertEqual(json.load(response)["runs"],1)
+            with urlopen(url+"/api/agent-registry",timeout=3) as response:
+                self.assertEqual(len(json.load(response)),6)
+            with urlopen(url+f"/api/trace?id={ident}",timeout=3) as response:
+                record=json.load(response)
+                self.assertEqual(record["quality"]["verdict"],"FAIL")
+                self.assertNotIn("secret-source",json.dumps(record))
+            with urlopen(url+"/metrics",timeout=3) as response:
+                self.assertIn(b"aegiscode_window_runs 1",response.read())
             with urlopen(url+"/api/projects",timeout=3) as response:
                 self.assertEqual(json.load(response)["projects"][0]["name"],"demo")
             with urlopen(url+"/api/source?project=demo&file=main.blood",timeout=3) as response:

@@ -6,6 +6,7 @@ param(
     [switch]$Wasm,
     [switch]$CompareNative,
     [switch]$MultiAgent,
+    [switch]$Observability,
     [string]$Model = 'qwen2.5:3b',
     [string]$Image = 'aegiscode-blood:0.0.26'
 )
@@ -17,7 +18,7 @@ try {
     py -3 -m unittest discover -s tests -v
     if ($LASTEXITCODE -ne 0) { throw 'Python quality gate failed' }
     if ($Blood) {
-        foreach ($project in @('aegis_math','aegis_algorithms','aegis_policy','aegis_workflow','aegis_security','aegis_agents')) {
+        foreach ($project in @('aegis_math','aegis_algorithms','aegis_policy','aegis_workflow','aegis_security','aegis_agents','aegis_observability')) {
             py -3 -m aegiscode workflow validate --project $project --trusted --run --timeout 180
             if ($LASTEXITCODE -ne 0) { throw "Blood workflow gate failed: $project" }
         }
@@ -43,6 +44,13 @@ try {
         py -3 -m aegiscode orchestrate start --model $Model --task 'Revise as funcoes matematicas em Blood e indique testes. Nao execute comandos.' --project aegis_math --source main.blood --budget 4096 --quota 512 --timeout 180
         if ($LASTEXITCODE -ne 0) { throw 'Multi-Agent smoke check failed; consulte orchestrate history' }
     } else { Write-Host 'Multi-Agent gate NOT RUN.' -ForegroundColor Yellow }
+    if ($Observability) {
+        py -3 -m aegiscode observe summary
+        if ($LASTEXITCODE -ne 0) { throw 'Observability summary failed' }
+        py -3 -m aegiscode observe metrics
+        if ($LASTEXITCODE -ne 0) { throw 'Observability metrics failed' }
+        Write-Host 'Telemetry smoke PASS (not a semantic evaluation).' -ForegroundColor Green
+    } else { Write-Host 'Observability gate NOT RUN.' -ForegroundColor Yellow }
     Write-Host 'QUALITY GATE PASS (selected checks)' -ForegroundColor Green
 } finally {
     Pop-Location

@@ -1,0 +1,25 @@
+namespace aegis_observability
+
+// Gate estrutural didatico; nao avalia a semantica da resposta.
+pub fn gate(etapas: i64, duplicadas: i64, truncadas: i64, desconhecidas: i64) -> i64 {
+    if etapas == 6 {
+        if duplicadas == 0 {
+            if truncadas == 0 {
+                if desconhecidas == 0 { 1 } else { 0 }
+            } else { 0 }
+        } else { 0 }
+    } else { 0 }
+}
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let valida = gate(6, 0, 0, 0)
+    let repetida = gate(6, 2, 0, 0)
+    std.sys.Stdio.write_out("AegisCode Observability Lab\n")?
+    std.sys.Stdio.write_out("Gate limpo: $valida\n")?
+    std.sys.Stdio.write_out("Gate duplicado: $repetida\n")?
+}
+test "gate limpo" { assert gate(6, 0, 0, 0) == 1 }
+test "duplicadas" { assert gate(6, 2, 0, 0) == 0 }
+test "truncadas" { assert gate(6, 0, 1, 0) == 0 }
+test "tokens desconhecidos" { assert gate(6, 0, 0, 1) == 0 }
+test "incompleto" { assert gate(5, 0, 0, 0) == 0 }
+test "valores invalidos" { assert gate(6, -1, 0, 0) == 0 }
