@@ -113,6 +113,13 @@ class StudioTests(unittest.TestCase):
                 record=json.load(response)
                 self.assertEqual(record["completed"],0)
                 self.assertNotIn("context",record)
+            with urlopen(url+"/api/rag",timeout=3) as response:
+                self.assertEqual(json.load(response)["status"],"EMPTY")
+            from aegiscode.rag import KnowledgeStore
+            (self.root/"knowledge.md").write_text("testes Blood",encoding="utf-8")
+            KnowledgeStore(store.path).build(self.root,["knowledge.md"])
+            with urlopen(url+"/api/rag/search?q=testes",timeout=3) as response:
+                self.assertEqual(json.load(response)["hits"][0]["source"],"knowledge.md")
             with urlopen(url+"/api/observability",timeout=3) as response:
                 self.assertEqual(json.load(response)["runs"],1)
             with urlopen(url+"/api/agent-registry",timeout=3) as response:

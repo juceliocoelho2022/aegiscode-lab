@@ -1,4 +1,4 @@
-# AegisCode Lab v0.8.0
+# AegisCode Lab v0.9.0
 Laboratório independente para aprender programação orientada a agentes, Blood, QA e governança de código. Idealizado para portfólio de Jucelio Coelho.
 
 ## Requisitos e início (Windows)
@@ -207,3 +207,16 @@ A decisão continua humana; a opção `orchestrate approve 1 --require-quality`
 exige gate estrutural aprovado além da revisão. O gate retorna código 1 quando
 reprova. Consulte [OBSERVABILITY.md](docs/OBSERVABILITY.md) para uso de Prometheus,
 dashboard Grafana e exportação OTLP de traces reconstruídos.
+
+## v0.9.0 — RAG & Knowledge Engineering
+Base local revisada, BM25 textual e busca híbrida BM25/cosseno opcional com Ollama.
+SQLite armazena o índice e os snapshots de evidência por agente. Nenhuma
+chamada de modelo é necessária para o modo textual. Índice limitado a 200 trechos.
+```powershell
+py -3 -m aegiscode rag index --confirm-reviewed
+py -3 -m aegiscode rag search --query "capacidades Blood"
+py -3 -m aegiscode rag evaluate --lexical
+py -3 -m aegiscode orchestrate create --rag --task "Revise os testes Blood"
+```
+A opção create não aciona geração; resume ID executa as etapas.
+Veja [RAG.md](docs/RAG.md) para modelo de embeddings, governança e limites.

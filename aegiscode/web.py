@@ -9,7 +9,7 @@ from .workflows import WorkflowStore
 from .sandbox import SandboxStore
 from .wasm import WasmStore
 from .orchestration import OrchestrationStore
-from . import observability
+from . import observability, rag
 
 def make_server(store, port, workspace):
     root = workspace_root(workspace)
@@ -18,6 +18,7 @@ def make_server(store, port, workspace):
     sandboxes = SandboxStore(store.path)
     wasms = WasmStore(store.path)
     orchestrations = OrchestrationStore(store.path)
+    knowledge = rag.KnowledgeStore(store.path)
     html = Path(__file__).with_name("dashboard.html").read_bytes()
     class Handler(BaseHTTPRequestHandler):
         def send_content(self, code, content, mime):
@@ -77,6 +78,11 @@ def make_server(store, port, workspace):
                 elif url.path == "/api/trace":
                     ident=int(parse_qs(url.query).get("id",["0"])[0])
                     self.send_json(200,observability.trace(orchestrations,ident))
+                elif url.path == "/api/rag":
+                    self.send_json(200,knowledge.status())
+                elif url.path == "/api/rag/search":
+                    args=parse_qs(url.query)
+                    self.send_json(200,knowledge.search(args.get("q",[""])[0],lexical=True))
                 elif url.path == "/api/projects":
                     self.send_json(200, {"projects": list_projects(root)})
                 elif url.path == "/api/source":

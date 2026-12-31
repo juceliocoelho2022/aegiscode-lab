@@ -8,7 +8,7 @@ from .web import serve
 from .agents import AgentStore, models, propose, MODES
 from .studio import read_source
 from .workflows import WorkflowStore, validate
-from . import sandbox, wasm, orchestration, observability
+from . import sandbox, wasm, orchestration, observability, rag
 
 def main():
     parser = argparse.ArgumentParser(prog="aegiscode", description="AegisCode Lab")
@@ -97,6 +97,8 @@ def main():
         a.add_argument("--source")
         a.add_argument("--budget",type=int,default=4096)
         a.add_argument("--quota",type=int,choices=(256,512,768,1024),default=512)
+        a.add_argument("--rag",action="store_true",help="Anexa snapshot de conhecimento por papel")
+        a.add_argument("--rag-lexical",action="store_true",help="Busca textual explícita, exige --rag")
         if action=="start":
             a.add_argument("--timeout",type=int,default=180)
             a.add_argument("--one-step",action="store_true")
@@ -113,6 +115,7 @@ def main():
         if action=="approve":
             a.add_argument("--acknowledge-partial",action="store_true")
             a.add_argument("--require-quality",action="store_true",help="Exige gate estrutural aprovado")
+            a.add_argument("--require-citations",action="store_true",help="Exige referências conhecidas por etapa")
     p=sub.add_parser("observe",help="Telemetria verificada e avaliação estrutural")
     obs=p.add_subparsers(dest="obs_action",required=True)
     obs.add_parser("registry")
@@ -122,6 +125,19 @@ def main():
         a=obs.add_parser(action); a.add_argument("id",type=int)
         if action=="otlp":
             a.add_argument("--send",action="store_true",help="Envia apenas métricas de span ao collector local")
+    p=sub.add_parser("rag",help="Base de conhecimento local")
+    kb=p.add_subparsers(dest="rag_action",required=True)
+    kb.add_parser("status")
+    a=kb.add_parser("index")
+    a.add_argument("--workspace",type=Path,default=Path.cwd())
+    a.add_argument("--file",action="append",help="Arquivo relativo revisado; repita para selecionar")
+    a.add_argument("--embedding-model")
+    a.add_argument("--confirm-reviewed",action="store_true",required=True)
+    for action in ("search","evaluate"):
+        a=kb.add_parser(action)
+        if action=="search": a.add_argument("--query",required=True)
+        a.add_argument("--top-k",type=int,default=3)
+        a.add_argument("--lexical",action="store_true")
     args = parser.parse_args()
     try:
         if args.action == "policy":
@@ -197,6 +213,15 @@ def main():
             result=wasm.validate(storage,args.workspace,trusted=args.trusted,compare=args.compare,timeout=args.timeout)
             print(json.dumps(result,ensure_ascii=False,indent=2))
             return 0 if result["status"]=="PASS" else 1
+        if args.action=="rag":
+            kb=rag.KnowledgeStore(args.db)
+            action=args.rag_action
+            if action=="status": result=kb.status()
+            elif action=="index": result=kb.build(args.workspace,args.file or rag.DEFAULT_FILES,args.embedding_model)
+            elif action=="search": result=kb.search(args.query,args.top_k,args.lexical)
+            else: result=rag.benchmark(kb,args.top_k,args.lexical)
+            print(json.dumps(result,ensure_ascii=False,indent=2))
+            return 1 if action=="evaluate" and result["hit_rate"]<1 else 0
         if args.action=="observe":
             action=args.obs_action
             o=orchestration.OrchestrationStore(args.db)
@@ -233,7 +258,13 @@ def main():
                     original=read_source(args.workspace,args.project,args.source)
                     context=original[:3000]
                     source={"project":args.project,"file":args.source,"truncated":len(original)>3000}
-                ident=o.create(args.model,args.task,context,source,args.budget,args.quota)
+                if args.rag_lexical and not args.rag:
+                    raise ValueError("--rag-lexical exige --rag")
+                knowledge=None
+                if args.rag:
+                    orchestration.make_state(args.model,args.task,context,source,args.budget,args.quota)
+                    knowledge=rag.knowledge_snapshot(rag.KnowledgeStore(args.db),args.task,args.rag_lexical)
+                ident=o.create(args.model,args.task,context,source,args.budget,args.quota,knowledge)
                 result=orchestration.resume(o,ident,args.timeout,args.one_step) if action=="start" else o.public(o.get(ident))
             elif action=="resume":
                 result=orchestration.resume(o,args.id,args.timeout,args.one_step)
@@ -245,7 +276,7 @@ def main():
                 o.recover(args.id,args.confirm_stopped)
                 result=o.public(o.get(args.id))
             else:
-                o.decide(args.id,"APPROVED" if action=="approve" else "REJECTED",args.note,getattr(args,"acknowledge_partial",False),getattr(args,"require_quality",False))
+                o.decide(args.id,"APPROVED" if action=="approve" else "REJECTED",args.note,getattr(args,"acknowledge_partial",False),getattr(args,"require_quality",False),getattr(args,"require_citations",False))
                 result=o.public(o.get(args.id))
             print(json.dumps(result,ensure_ascii=False,indent=2))
             if action in ("start","resume") and result["status"] not in ("READY","PENDING_REVIEW","APPROVED"):

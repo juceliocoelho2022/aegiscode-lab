@@ -30,7 +30,7 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 def request_json(path, payload=None, timeout=90):
-    if path not in ("/api/tags", "/api/chat"):
+    if path not in ("/api/tags", "/api/chat", "/api/embed"):
         raise AgentError("Endpoint Ollama não permitido")
     if not 1 <= timeout <= 300:
         raise AgentError("Timeout deve estar entre 1 e 300 segundos")

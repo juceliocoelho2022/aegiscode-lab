@@ -1,0 +1,5 @@
+Package {
+    name: "aegis_rag"
+    version: "0.1.0"
+    entry: "aegis_rag.main"
+}

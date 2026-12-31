@@ -7,6 +7,7 @@ param(
     [switch]$CompareNative,
     [switch]$MultiAgent,
     [switch]$Observability,
+    [switch]$Rag,
     [string]$Model = 'qwen2.5:3b',
     [string]$Image = 'aegiscode-blood:0.0.26'
 )
@@ -18,7 +19,7 @@ try {
     py -3 -m unittest discover -s tests -v
     if ($LASTEXITCODE -ne 0) { throw 'Python quality gate failed' }
     if ($Blood) {
-        foreach ($project in @('aegis_math','aegis_algorithms','aegis_policy','aegis_workflow','aegis_security','aegis_agents','aegis_observability')) {
+        foreach ($project in @('aegis_math','aegis_algorithms','aegis_policy','aegis_workflow','aegis_security','aegis_agents','aegis_observability','aegis_rag')) {
             py -3 -m aegiscode workflow validate --project $project --trusted --run --timeout 180
             if ($LASTEXITCODE -ne 0) { throw "Blood workflow gate failed: $project" }
         }
@@ -51,7 +52,18 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Observability metrics failed' }
         Write-Host 'Telemetry smoke PASS (not a semantic evaluation).' -ForegroundColor Green
     } else { Write-Host 'Observability gate NOT RUN.' -ForegroundColor Yellow }
-    Write-Host 'QUALITY GATE PASS (selected checks)' -ForegroundColor Green
+    if ($Rag) {
+        $temp = Join-Path ([IO.Path]::GetTempPath()) ("aegis-rag-" + [Guid]::NewGuid().ToString('N') + ".sqlite3")
+        try {
+            py -3 -m aegiscode --db $temp rag index --confirm-reviewed
+            if ($LASTEXITCODE -ne 0) { throw 'RAG index failed' }
+            py -3 -m aegiscode --db $temp rag evaluate --lexical
+            if ($LASTEXITCODE -ne 0) { throw 'RAG evaluation failed' }
+        } finally {
+            if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force }
+        }
+    } else { Write-Host 'RAG gate NOT RUN.' -ForegroundColor Yellow }
+    Write-Host 'QUALITY GATE PASS (selected checks)'  -ForegroundColor Green
 } finally {
     Pop-Location
 }

@@ -110,7 +110,13 @@ def trace_from_snapshot(ident, state, events):
                           "input_tokens": step["input_tokens"] if step else None,
                           "output_tokens": step["output_tokens"] if step else None})
             active = None
-    return {"id": ident, "trace_id": trace_id, "status": state["status"],
+    from .rag import citation_report
+    knowledge=state.get("knowledge")
+    rag_metrics=({"mode":knowledge["mode"],"duration_ms":knowledge["duration_ms"],
+                  "embedding_input_tokens":knowledge["embedding_input_tokens"],
+                  "embedding_unknown_batches":knowledge["embedding_unknown_batches"],
+                  "citations":citation_report(state)} if knowledge else None)
+    return {"rag":rag_metrics,"id": ident, "trace_id": trace_id, "status": state["status"],
             "audit_events": len(events), "active_role": active[0] if active else None,
             "spans":spans, "quality":evaluate(state), "reserved":state["reserved"],
             "budget":state["budget"], "attempts":state["attempts"],

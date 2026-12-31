@@ -1,0 +1,25 @@
+namespace aegis_rag
+
+// Regra didatica: propostas com fontes recuperadas devem citar fontes conhecidas.
+pub fn evidencia(recuperadas: i64, citadas: i64, desconhecidas: i64) -> i64 {
+    if recuperadas > 0 {
+        if citadas > 0 {
+            if citadas <= recuperadas {
+                if desconhecidas == 0 { 1 } else { 0 }
+            } else { 0 }
+        } else { 0 }
+    } else { 0 }
+}
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let valida = evidencia(2, 1, 0)
+    let invalida = evidencia(2, 1, 1)
+    std.sys.Stdio.write_out("AegisCode RAG Lab\n")?
+    std.sys.Stdio.write_out("Referencia conhecida: $valida\n")?
+    std.sys.Stdio.write_out("Referencia desconhecida: $invalida\n")?
+}
+test "fonte conhecida" { assert evidencia(2, 1, 0) == 1 }
+test "fonte desconhecida" { assert evidencia(2, 1, 1) == 0 }
+test "sem recuperacao" { assert evidencia(0, 0, 0) == 0 }
+test "sem citacao" { assert evidencia(2, 0, 0) == 0 }
+test "excesso" { assert evidencia(2, 3, 0) == 0 }
+test "invalido" { assert evidencia(2, 1, -1) == 0 }
